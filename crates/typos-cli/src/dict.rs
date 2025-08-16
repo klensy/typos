@@ -212,9 +212,9 @@ fn case_correct(correction: &mut Cow<'_, str>, case: Case) {
 }
 
 pub struct Override<'i, 'w, D> {
-    ignored_identifiers: Vec<regex::Regex>,
+    ignored_identifiers: Option<regex::RegexSet>,
     identifiers: HashMap<&'i str, Status<'i>, ahash::RandomState>,
-    ignored_words: Vec<regex::Regex>,
+    ignored_words: Option<regex::RegexSet>,
     words: HashMap<UniCase<&'w str>, Status<'w>, ahash::RandomState>,
     inner: D,
 }
@@ -230,16 +230,33 @@ impl<'i, 'w, D: typos::Dictionary> Override<'i, 'w, D> {
         }
     }
 
-    pub fn ignored_identifiers<'r>(&mut self, ignored: impl Iterator<Item = &'r regex::Regex>) {
-        self.ignored_identifiers.extend(ignored.cloned());
+    pub fn ignored_identifiers<'r>(
+        &mut self,
+        ignored: impl Iterator<Item = &'r regex::Regex>,
+    ) -> Result<(), anyhow::Error> {
+        if self.ignored_identifiers.is_none() {
+            self.ignored_identifiers =
+                Some(regex::RegexSet::new(ignored.map(|r| r.as_str())).unwrap());
+            Ok(())
+        } else {
+            anyhow::bail!("can't init ignored_identifiers second time")
+        }
     }
 
     pub fn identifiers<I: Iterator<Item = (&'i str, &'i str)>>(&mut self, identifiers: I) {
         self.identifiers = Self::interpret(identifiers).collect();
     }
 
-    pub fn ignored_words<'r>(&mut self, ignored: impl Iterator<Item = &'r regex::Regex>) {
-        self.ignored_words.extend(ignored.cloned());
+    pub fn ignored_words<'r>(
+        &mut self,
+        ignored: impl Iterator<Item = &'r regex::Regex>,
+    ) -> Result<(), anyhow::Error> {
+        if self.ignored_words.is_none() {
+            self.ignored_words = Some(regex::RegexSet::new(ignored.map(|r| r.as_str())).unwrap());
+            Ok(())
+        } else {
+            anyhow::bail!("can't init ignored_words second time")
+        }
     }
 
     pub fn words<I: Iterator<Item = (&'w str, &'w str)>>(&mut self, words: I) {
@@ -266,8 +283,8 @@ impl<'i, 'w, D: typos::Dictionary> Override<'i, 'w, D> {
 
 impl<D: typos::Dictionary> typos::Dictionary for Override<'_, '_, D> {
     fn correct_ident<'s>(&'s self, ident: typos::tokens::Identifier<'_>) -> Option<Status<'s>> {
-        for ignored in &self.ignored_identifiers {
-            if ignored.is_match(ident.token()) {
+        if let Some(ignored_identifiers) = &self.ignored_identifiers {
+            if ignored_identifiers.is_match(ident.token()) {
                 return Some(Status::Valid);
             }
         }
@@ -287,8 +304,8 @@ impl<D: typos::Dictionary> typos::Dictionary for Override<'_, '_, D> {
             return None;
         }
 
-        for ignored in &self.ignored_words {
-            if ignored.is_match(word_token.token()) {
+        if let Some(ignored_words) = &self.ignored_words {
+            if ignored_words.is_match(word_token.token()) {
                 return Some(Status::Valid);
             }
         }

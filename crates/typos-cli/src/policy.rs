@@ -205,11 +205,11 @@ impl<'s> ConfigEngine<'s> {
             engine.update(&type_engine.engine);
             engine.update(&overrides);
 
-            let type_config = self.init_file_config(engine);
+            let type_config = self.init_file_config(engine)?;
             types.insert(type_name, type_config);
         }
         default.update(&overrides);
-        let default = self.init_file_config(default);
+        let default = self.init_file_config(default)?;
 
         let dir = DirConfig {
             walk,
@@ -222,7 +222,10 @@ impl<'s> ConfigEngine<'s> {
         Ok(())
     }
 
-    fn init_file_config(&mut self, engine: crate::config::EngineConfig) -> FileConfig {
+    fn init_file_config(
+        &mut self,
+        engine: crate::config::EngineConfig,
+    ) -> Result<FileConfig, anyhow::Error> {
         let binary = engine.binary();
         let check_filename = engine.check_filename();
         let check_file = engine.check_file();
@@ -251,13 +254,13 @@ impl<'s> ConfigEngine<'s> {
 
         let dict = crate::dict::BuiltIn::new(dict_config.locale());
         let mut dict = crate::dict::Override::new(dict);
-        dict.ignored_identifiers(dict_config.extend_ignore_identifiers_re());
+        dict.ignored_identifiers(dict_config.extend_ignore_identifiers_re())?;
         dict.identifiers(
             dict_config
                 .extend_identifiers()
                 .map(|(k, v)| (self.storage.get(k), self.storage.get(v))),
         );
-        dict.ignored_words(dict_config.extend_ignore_words_re());
+        dict.ignored_words(dict_config.extend_ignore_words_re())?;
         dict.words(
             dict_config
                 .extend_words()
@@ -269,14 +272,14 @@ impl<'s> ConfigEngine<'s> {
 
         let ignore = self.ignore.intern(extend_ignore_re);
 
-        FileConfig {
+        Ok(FileConfig {
             check_filenames: check_filename,
             check_files: check_file,
             binary,
             tokenizer,
             dict,
             ignore,
-        }
+        })
     }
 }
 
