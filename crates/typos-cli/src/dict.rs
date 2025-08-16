@@ -230,16 +230,16 @@ impl<'i, 'w, D: typos::Dictionary> Override<'i, 'w, D> {
         }
     }
 
-    pub fn ignored_identifiers<'r>(&mut self, ignored: impl Iterator<Item = &'r regex::Regex>) {
-        self.ignored_identifiers.extend(ignored.cloned());
+    pub fn ignored_identifiers(&mut self, ignored: impl IntoIterator<Item = regex::Regex>) {
+        self.ignored_identifiers.extend(ignored);
     }
 
     pub fn identifiers<I: Iterator<Item = (&'i str, &'i str)>>(&mut self, identifiers: I) {
         self.identifiers = Self::interpret(identifiers).collect();
     }
 
-    pub fn ignored_words<'r>(&mut self, ignored: impl Iterator<Item = &'r regex::Regex>) {
-        self.ignored_words.extend(ignored.cloned());
+    pub fn ignored_words(&mut self, ignored: impl IntoIterator<Item = regex::Regex>) {
+        self.ignored_words.extend(ignored);
     }
 
     pub fn words<I: Iterator<Item = (&'w str, &'w str)>>(&mut self, words: I) {

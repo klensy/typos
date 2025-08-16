@@ -1,3 +1,5 @@
+use crate::config::DictConfig;
+
 pub struct ConfigStorage {
     arena: std::sync::Mutex<typed_arena::Arena<kstring::KString>>,
 }
@@ -249,19 +251,26 @@ impl<'s> ConfigEngine<'s> {
             .unicode(tokenizer_config.unicode())
             .build();
 
-        let dict = crate::dict::BuiltIn::new(dict_config.locale());
+        let DictConfig {
+            locale,
+            extend_identifiers,
+            extend_ignore_identifiers_re,
+            extend_ignore_words_re,
+            extend_words,
+        } = dict_config;
+        let dict = crate::dict::BuiltIn::new(locale.unwrap_or_default());
         let mut dict = crate::dict::Override::new(dict);
-        dict.ignored_identifiers(dict_config.extend_ignore_identifiers_re());
+        dict.ignored_identifiers(extend_ignore_identifiers_re);
         dict.identifiers(
-            dict_config
-                .extend_identifiers()
-                .map(|(k, v)| (self.storage.get(k), self.storage.get(v))),
+            extend_identifiers
+                .into_iter()
+                .map(|(k, v)| (self.storage.get(&k), self.storage.get(&v))),
         );
-        dict.ignored_words(dict_config.extend_ignore_words_re());
+        dict.ignored_words(extend_ignore_words_re);
         dict.words(
-            dict_config
-                .extend_words()
-                .map(|(k, v)| (self.storage.get(k), self.storage.get(v))),
+            extend_words
+                .into_iter()
+                .map(|(k, v)| (self.storage.get(&k), self.storage.get(&v))),
         );
 
         let dict = self.dict.intern(dict);
